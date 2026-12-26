@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>4-Day Morning Lift</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon-192.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0c1017;
+      --panel: #141b24;
+      --panel-2: #1c2532;
+      --text: #eaf0f6;
+      --muted: #98a6b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --border: #2a3648;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 14px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { color: var(--muted); font-size: 0.85rem; margin: 2px 0 0; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button, select, textarea {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 0.88rem;
+    }
+    button { cursor: pointer; }
+    button:hover, select:hover { border-color: var(--accent); }
+    button.active { background: #0284c7; border-color: #0284c7; color: #fff; font-weight: 600; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .lbl { color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .val { font-size: 1.25rem; font-weight: 700; margin-top: 2px; }
+    .timer { font-size: 1.4rem; font-weight: 700; color: var(--accent-2); font-variant-numeric: tabular-nums; }
+    .ex {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .ex.done { border-color: var(--accent-2); background: #132520; }
+    .ex-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .ex-title { font-weight: 700; font-size: 0.96rem; }
+    .ex-meta { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+    .ex-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+    .ex-inputs input {
+      width: 100%;
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.85rem;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .hidden { display: none; }
+    textarea { width: 100%; min-height: 120px; font-family: ui-monospace, monospace; font-size: 0.78rem; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>4-Day Morning Lift</h1>
+        <p class="sub" id="shift-note">Shift 15:00-00:00: Lift ~10:00 · Pre-shift ~13:30</p>
+      </div>
+      <div class="row">
+        <span class="muted" id="sw-status">Cache: checking...</span>
+        <button id="install-btn" class="hidden" onclick="installPWA()">Install</button>
+      </div>
+    </header>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="lbl">Shift</div>
+        <select id="shift-select" onchange="setShift(this.value)" style="width:100%;margin-top:6px;">
+          <option value="1500">15:00-00:00 (Lift ~10:00)</option>
+          <option value="1400">14:00-23:00 (Lift ~09:30)</option>
+        </select>
+      </div>
+      <div class="card">
+        <div class="lbl">Day Progress</div>
+        <div class="val" id="done-count">0 / 0</div>
+        <div class="muted" id="set-count">0 sets checked</div>
+      </div>
+      <div class="card">
+        <div class="lbl">Rest Timer</div>
+        <div class="row" style="margin-top:4px;">
+          <span class="timer" id="timer-display">02:00</span>
+          <button onclick="startTimer(90)">90s</button>
+          <button onclick="startTimer(120)">2m</button>
+          <button onclick="stopTimer()">Stop</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="row" style="margin-bottom:12px;" id="day-tabs"></div>
+    <div id="exercise-list"></div>
+
+    <div class="card">
+      <div class="row">
+        <button onclick="exportCSV()">Export CSV</button>
+        <button onclick="toggleBackup()">JSON Backup</button>
+        <button onclick="resetDay()">Reset Day</button>
+      </div>
+      <div id="backup-panel" class="hidden">
+        <textarea id="json-box"></textarea>
+        <div class="row" style="margin-top:8px;">
+          <button onclick="copyJSON()">Copy</button>
+          <button onclick="restoreJSON()">Restore</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY = "lift_only_pwa_v3";
+    const DAYS = [
+      {
+        id: "d1", label: "Day 1: Push & Quads",
+        exercises: [
+          { id: "d1e1", name: "Bench / Machine Press", part: "Chest / Triceps", scheme: "4 x 6-10", rest: "2-3m", note: "RPE 8 · Swap: DB Press" },
+          { id: "d1e2", name: "Back / Hack Squat", part: "Quads / Glutes", scheme: "4 x 6-10", rest: "3m", note: "RPE 8 · Swap: Goblet Squat" },
+          { id: "d1e3", name: "Incline DB Press", part: "Upper Chest", scheme: "3 x 8-12", rest: "2m", note: "RPE 8 · Swap: Push-Ups" },
+          { id: "d1e4", name: "Leg Extension", part: "Quads", scheme: "3 x 12-15", rest: "90s", note: "1s pause at top" },
+          { id: "d1e5", name: "Triceps Pushdown", part: "Triceps", scheme: "3 x 10-15", rest: "90s", note: "RPE 8-9" },
+          { id: "d1e6", name: "Hanging / Lying Leg Raises", part: "Core", scheme: "3 x 10-15", rest: "60s", note: "Controlled lower" }
+        ]
+      },
+      {
+        id: "d2", label: "Day 2: Pull & Back",
+        exercises: [
+          { id: "d2e1", name: "Romanian Deadlift", part: "Hamstrings / Glutes", scheme: "4 x 6-10", rest: "2-3m", note: "RPE 8 · Soft knees" },
+          { id: "d2e2", name: "Chest-Supported / Cable Row", part: "Mid Back", scheme: "4 x 8-12", rest: "2m", note: "RPE 8" },
+          { id: "d2e3", name: "Lat Pulldown / Pull-Ups", part: "Lats", scheme: "3 x 8-12", rest: "2m", note: "Full stretch" },
+          { id: "d2e4", name: "Seated / Lying Leg Curl", part: "Hamstrings", scheme: "3 x 10-15", rest: "90s", note: "RPE 8-9" },
+          { id: "d2e5", name: "Rear Delt Fly", part: "Rear Delts", scheme: "3 x 12-20", rest: "60s", note: "Light & strict" },
+          { id: "d2e6", name: "EZ-Bar / DB Curl", part: "Biceps", scheme: "3 x 8-12", rest: "90s", note: "No swing" }
+        ]
+      },
+      {
+        id: "d3", label: "Day 3: Delts & Arms",
+        exercises: [
+          { id: "d3e1", name: "Overhead Press", part: "Shoulders", scheme: "4 x 6-10", rest: "2-3m", note: "RPE 8" },
+          { id: "d3e2", name: "Lateral Raises", part: "Side Delts", scheme: "4 x 12-20", rest: "60s", note: "Control descent" },
+          { id: "d3e3", name: "Incline DB Curl", part: "Biceps", scheme: "3 x 10-12", rest: "90s", note: "Full stretch" },
+          { id: "d3e4", name: "Overhead Triceps Ext", part: "Triceps", scheme: "3 x 10-15", rest: "90s", note: "RPE 8-9" },
+          { id: "d3e5", name: "Standing Calf Raise", part: "Calves", scheme: "4 x 10-15", rest: "90s", note: "2s bottom pause" },
+          { id: "d3e6", name: "Pallof Press / Plank", part: "Core", scheme: "3 x 30-45s", rest: "60s", note: "Ribs down" }
+        ]
+      },
+      {
+        id: "d4", label: "Day 4: Full Body",
+        exercises: [
+          { id: "d4e1", name: "Hip Thrust / Split Squat", part: "Glutes / Quads", scheme: "3 x 8-12", rest: "2m", note: "RPE 8" },
+          { id: "d4e2", name: "Single-Arm Row", part: "Lats / Back", scheme: "3 x 8-12", rest: "90s", note: "RPE 8" },
+          { id: "d4e3", name: "Dips / Chest Press", part: "Chest", scheme: "3 x 8-12", rest: "2m", note: "RPE 8" },
+          { id: "d4e4", name: "Seated Calf Raise", part: "Calves", scheme: "3 x 12-20", rest: "90s", note: "Slow eccentric" },
+          { id: "d4e5", name: "Hammer Curl", part: "Forearms", scheme: "3 x 10-15", rest: "60s", note: "RPE 8-9" },
+          { id: "d4e6", name: "Cable Crunch / Ab Wheel", part: "Core", scheme: "3 x 10-15", rest: "60s", note: "Clean flexion" }
+        ]
+      }
+    ];
+
+    let state = { shift: "1500", day: "d1", logs: {} };
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw) state = { ...state, ...JSON.parse(raw) };
+    } catch (_) {}
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      const box = document.getElementById("json-box");
+      if (box) box.value = JSON.stringify(state, null, 2);
+    }
+
+    function setShift(v) {
+      state.shift = v;
+      document.getElementById("shift-select").value = v;
+      document.getElementById("shift-note").textContent = v === "1400"
+        ? "Shift 14:00-23:00: Lift ~09:30 · Pre-shift ~11:30 · Anchor ~23:15"
+        : "Shift 15:00-00:00: Lift ~10:00 · Pre-shift ~13:30 · Post-shift ~00:15";
+      save();
+    }
+
+    function renderTabs() {
+      const root = document.getElementById("day-tabs");
+      root.innerHTML = "";
+      for (const d of DAYS) {
+        const b = document.createElement("button");
+        b.textContent = d.label;
+        b.className = d.id === state.day ? "active" : "";
+        b.onclick = () => { state.day = d.id; save(); render(); };
+        root.appendChild(b);
+      }
+    }
+
+    function renderExercises() {
+      const day = DAYS.find(d => d.id === state.day) || DAYS[0];
+      const root = document.getElementById("exercise-list");
+      root.innerHTML = "";
+      let doneCount = 0;
+      for (const ex of day.exercises) {
+        const entry = state.logs[ex.id] || { done: false, kg: "", reps: "", rpe: "" };
+        if (entry.done) doneCount++;
+        const card = document.createElement("div");
+        card.className = "ex" + (entry.done ? " done" : "");
+        card.innerHTML = `
+          <div class="ex-top">
+            <div>
+              <div class="ex-title">${ex.name}</div>
+              <div class="ex-meta">${ex.part} · ${ex.scheme} · Rest ${ex.rest} · ${ex.note}</div>
+            </div>
+            <input type="checkbox" ${entry.done ? "checked" : ""} onchange="upd('${ex.id}','done',this.checked)" />
+          </div>
+          <div class="ex-inputs">
+            <input placeholder="kg" value="${entry.kg}" oninput="upd('${ex.id}','kg',this.value)" />
+            <input placeholder="reps" value="${entry.reps}" oninput="upd('${ex.id}','reps',this.value)" />
+            <input placeholder="RPE" value="${entry.rpe}" oninput="upd('${ex.id}','rpe',this.value)" />
+          </div>
+        `;
+        root.appendChild(card);
+      }
+      document.getElementById("done-count").textContent = `${doneCount} / ${day.exercises.length}`;
+      const totalDone = Object.values(state.logs).filter(v => v && v.done).length;
+      document.getElementById("set-count").textContent = `${totalDone} exercises checked`;
+    }
+
+    function upd(id, field, val) {
+      state.logs[id] = { ...(state.logs[id] || { done: false, kg: "", reps: "", rpe: "" }), [field]: val };
+      save();
+      if (field === "done") renderExercises();
+    }
+
+    function resetDay() {
+      const day = DAYS.find(d => d.id === state.day);
+      for (const ex of day.exercises) delete state.logs[ex.id];
+      save();
+      renderExercises();
+    }
+
+    let timerRef = null, secLeft = 120;
+    function startTimer(s) {
+      stopTimer();
+      secLeft = s;
+      paintTimer();
+      timerRef = setInterval(() => {
+        secLeft -= 1;
+        if (secLeft <= 0) { secLeft = 0; stopTimer(); }
+        paintTimer();
+      }, 1000);
+    }
+    function stopTimer() { if (timerRef) { clearInterval(timerRef); timerRef = null; } paintTimer(); }
+    function paintTimer() {
+      document.getElementById("timer-display").textContent = `${String(Math.floor(secLeft / 60)).padStart(2, "0")}:${String(secLeft % 60).padStart(2, "0")}`;
+    }
+
+    function exportCSV() {
+      const rows = [["Day", "Exercise", "Scheme", "Done", "kg", "reps", "RPE"]];
+      for (const d of DAYS) {
+        for (const e of d.exercises) {
+          const l = state.logs[e.id] || {};
+          rows.push([d.label, e.name, e.scheme, l.done ? "Yes" : "No", l.kg || "", l.reps || "", l.rpe || ""]);
+        }
+      }
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "4_day_morning_lift.csv";
+      a.click();
+    }
+
+    function toggleBackup() {
+      const p = document.getElementById("backup-panel");
+      p.classList.toggle("hidden");
+      document.getElementById("json-box").value = JSON.stringify(state, null, 2);
+    }
+    function copyJSON() { navigator.clipboard?.writeText(document.getElementById("json-box").value); }
+    function restoreJSON() {
+      try {
+        state = { ...state, ...JSON.parse(document.getElementById("json-box").value) };
+        save(); setShift(state.shift); render();
+      } catch (_) { alert("Invalid JSON"); }
+    }
+
+    let installPrompt = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      installPrompt = e;
+      document.getElementById("install-btn").classList.remove("hidden");
+    });
+    async function installPWA() {
+      if (!installPrompt) return;
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      installPrompt = null;
+      document.getElementById("install-btn").classList.add("hidden");
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js")
+        .then(() => { document.getElementById("sw-status").textContent = "Cache: ready"; })
+        .catch(() => { document.getElementById("sw-status").textContent = "Cache: offline unavailable"; });
+    }
+
+    function render() {
+      renderTabs();
+      renderExercises();
+    }
+
+    setShift(state.shift);
+    render();
+    save();
+  </script>
+</body>
+</html>
